@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useIsDemo } from "@/app/components/deployment-mode";
 
 /**
  * Phase 68.4 — who is in the active org, who has been invited, and (for
@@ -36,6 +37,7 @@ export function MembersPanel({
   orgId: string;
   refreshKey?: number;
 }) {
+  const isDemo = useIsDemo();
   const [data, setData] = useState<MembersBody | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,7 +114,10 @@ export function MembersPanel({
             className="flex flex-wrap items-center gap-2 text-xs font-mono"
           >
             <span className="text-text-bright">{m.name}</span>
-            <span className="text-text-dim break-all">{m.email}</span>
+            {/* 78 — demo emails are synthetic noise; never shown */}
+            {isDemo ? null : (
+              <span className="text-text-dim break-all">{m.email}</span>
+            )}
             {data.canManage ? (
               <>
                 <label htmlFor={`role-${m.id}`} className="sr-only">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useIsDemo } from "./deployment-mode";
 
 /**
  * 52.3 — dispatch this project to the cloud runner and watch the run
@@ -97,6 +98,7 @@ export function CloudDispatchPanel({
   slug: string;
   hasRepo: boolean;
 }) {
+  const isDemo = useIsDemo();
   const [mode, setMode] = useState("audit");
   const [runId, setRunId] = useState<string | null>(null);
   const [run, setRun] = useState<RunState | null>(null);
@@ -195,6 +197,12 @@ export function CloudDispatchPanel({
         Runs on the hosted runner — clones the repo, executes a Claude session,
         reports outcome and cost here.
       </p>
+      {isDemo ? (
+        <p className="mb-3 text-xs font-mono text-text">
+          Cloud runs are switched off in the demo. The finished run below
+          shows what one looks like.
+        </p>
+      ) : (
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <label htmlFor="cloud-mode" className="sr-only">
           Mode
@@ -284,6 +292,7 @@ export function CloudDispatchPanel({
           </span>
         )}
       </div>
+      )}
 
       {run && (
         <div className="border border-space-600 bg-space-900 p-3 mb-3">

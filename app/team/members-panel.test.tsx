@@ -9,6 +9,7 @@ import {
   cleanup,
 } from "@testing-library/react";
 import { MembersPanel } from "./members-panel";
+import { DeploymentModeProvider } from "@/app/components/deployment-mode";
 
 const BODY = (canManage: boolean) => ({
   members: [
@@ -111,5 +112,22 @@ describe("MembersPanel", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /at least one owner/i,
     );
+  });
+
+  it("78 — demo visitors do not see member email addresses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({ ok: true, status: 200, json: async () => BODY(false) }),
+      ),
+    );
+    render(
+      <DeploymentModeProvider mode="hosted" isOperator={false} isDemo>
+        <MembersPanel orgId="o1" />
+      </DeploymentModeProvider>,
+    );
+    await screen.findByText("Alice");
+    expect(screen.queryByText("alice@x.dev")).toBeNull();
+    expect(screen.queryByText("bob@x.dev")).toBeNull();
   });
 });

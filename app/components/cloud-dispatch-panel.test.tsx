@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { CloudDispatchPanel } from "./cloud-dispatch-panel";
+import { DeploymentModeProvider } from "./deployment-mode";
 
 afterEach(() => {
   cleanup();
@@ -172,5 +173,21 @@ describe("67.4 — cloud run history", () => {
         expect.objectContaining({ method: "POST" }),
       ),
     );
+  });
+
+  it("78 — demo visitors see why runs are off instead of a dispatch button, and the run history still shows", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(jsonRes(200, { dispatches: [] }))),
+    );
+    render(
+      <DeploymentModeProvider mode="hosted" isOperator={false} isDemo>
+        <CloudDispatchPanel slug="atlas" hasRepo />
+      </DeploymentModeProvider>,
+    );
+    expect(screen.queryByRole("button", { name: /dispatch to cloud/i })).toBeNull();
+    expect(screen.queryByLabelText("Mode")).toBeNull();
+    expect(screen.getByText(/switched off in the demo/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /cloud dispatch/i })).toBeTruthy();
   });
 });

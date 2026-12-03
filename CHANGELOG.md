@@ -12,6 +12,7 @@ follow [SemVer](https://semver.org/). Phase numbers in parentheses map to
 - **Demo fixes (75)**: operator-only widgets no longer show to demo visitors; the demo Team page loads read-only; signed-in visitors skip the landing page; example prompts send on click; "Demo Fleet" without a random tag.
 - **Living demo (76)**: the demo assistant answers per question about the sample fleet (still no model spend); the sandbox seeds a blocked third project, activity, tasks, audit grades and a finished cloud run. Demo repo names can never resolve on GitHub, and the runner refuses demo projects.
 - **First impressions (77)**: loading placeholders on Boards, Roadmap and Tasks; a product preview on the landing page; Settings section links and a portrait picker; the dashboard grid fills the row.
+- **Demo leftovers (78)**: demo visitors no longer see the synthetic member emails on the Team page or the cloud dispatch controls; the panel explains runs are off and still shows the finished example run.
 
 ## [1.0.1] — 2026-09-22 — Cloudflare edge
 

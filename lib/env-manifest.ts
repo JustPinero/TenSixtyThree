@@ -58,7 +58,7 @@ export const ENV_MANIFEST: EnvVarSpec[] = [
     name: "BETTER_AUTH_URL",
     scope: "hosted-required",
     description:
-      "Public base URL of the deployment (https://<app>.up.railway.app until the domain lands).",
+      "Public base URL of the deployment: https://www.tensixtythree.com (the Cloudflare edge). The *.up.railway.app host is origin-only.",
   },
   {
     name: "EDGE_SHARED_SECRET",
@@ -131,7 +131,7 @@ export const ENV_MANIFEST: EnvVarSpec[] = [
   {
     name: "CASCADE_AI_SERVICE",
     scope: "hosted-optional",
-    description: "Select the AI service implementation (default: anthropic).",
+    description: "Select the AI service implementation (default: claude, the only option today).",
   },
   {
     name: "VERCEL_TOKEN",

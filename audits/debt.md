@@ -2,6 +2,35 @@
 
 ## Open
 
+- **[79.D1]** (2026-12-07, phase-79 review) **The kickoff wizard cannot
+  produce a v4 kickoff.** `app/api/wizard/chat/route.ts:91` caps the reply
+  at `max_tokens: 4096`, while a filled v4 template is 47–54K characters
+  (11K+ tokens). Nothing reads `stop_reason`, so a cut-off reply only
+  leaves Next disabled, with no message. The client also parses the SSE
+  stream per network chunk with no buffer
+  (`app/components/wizard/claude-chat-step.tsx:68`), and
+  `lib/project-launcher.ts:83` rejects a kickoff over 50,000 characters,
+  which three of the six v4.2 templates exceed before they are filled in.
+  Local `KickoffTemplate` rows are still the 2026-07-07 seed (v4.0 text):
+  re-seed after the launcher cap is raised, not before.
+- **[79.D2]** (2026-12-07, phase-79 review) **App-side Claude calls, found
+  and not fixed.** (a) The runner maps an SDK `result` message without
+  its error flag (`lib/runner/sdk-map.ts:43-52`), so a run that ended on
+  an API error can be recorded as a success. (b) Four callers read
+  `data.content?.[0]?.text` (`app/api/briefing/route.ts:257`,
+  `lib/anthropic-feature-check.ts:349`, `lib/retroactive-harvester.ts:247`,
+  `lib/anthropic-feature-proposer.ts:179`); the first block is not text
+  once a model returns a thinking block first. (c) Utility calls cap
+  `max_tokens` at 512–2048 and never check `stop_reason`. (d) Defaults in
+  `lib/model-config.ts` are a generation behind, and
+  `evals/executors/overseer.ts:182` pins an older ID still; moving them
+  has breaking changes and touches the price table in
+  `lib/observability/usage-summary.ts`, so it is its own request with an
+  eval first (`evals/recordings` is empty). (e) Prompt text: the Overseer
+  prompt still describes the removed Teams layer and lists tools in
+  prose; `lib/project-chat.ts` says "You have full context" over
+  truncated excerpts.
+
 - **[51.D1]** RESOLVED 2026-11-23 (hosted baselined on 0_init; preDeploy is `prisma migrate deploy`). (2026-08-06) Hosted schema sync uses `prisma db push` via
   Railway `preDeployCommand` — no migrations directory, no rollback story.
   Acceptable while the hosted DB holds no irreplaceable data; convert to

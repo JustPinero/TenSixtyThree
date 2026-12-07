@@ -3,8 +3,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import fs from "fs";
 import path from "path";
 
-// Fallback aligned with prisma.config.ts and lib/db.ts. Canonical
-// SQLite file lives at the project root (./dev.db), not under prisma/.
+// Fallback aligned with prisma.config.ts and lib/db.ts: the local dev
+// container. `pnpm db:seed` runs this through the Prisma CLI, which loads
+// .env.local and .env first, so DATABASE_URL there decides the target.
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL || "postgresql://tensixtythree:tensixtythree@127.0.0.1:51063/tensixtythree" });
 
 const prisma = new PrismaClient({ adapter });

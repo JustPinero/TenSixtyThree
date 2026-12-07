@@ -4,7 +4,7 @@ Every route under `app/api/**/route.ts`. Shapes show the fields the handler read
 
 Rate limits are token-bucket per IP, scoped by a route key. Format: `N/Mmin` means N requests per M minutes (M is always 60_000 ms = 1 min in source).
 
-**Auth vocabulary (Phases 51–55).** "Session required" means the route calls `getServerSession` and returns 401 `{ error: "Authentication required" }` without a valid `better-auth.session_token` cookie — regardless of `AUTH_REQUIRED`, so these routes need a signed-in user even in local mode. "Active org required" means `lib/org-context.ts#activeOrgContext`: session required (401) → `session.activeOrganizationId` must be set (400 `No active organization`) → membership re-verified (403 `Not a member`). Demo sessions (`User.isDemo`) are refused on spend/key paths. Routes not marked otherwise follow the pre-51 convention (edge middleware redirects/401s when `AUTH_REQUIRED=true`; open in local mode). Removed in 1.0: `/api/team*` (Phase-48 single-team layer) and `/api/kilroy-channel`.
+**Auth vocabulary (Phases 51–55).** "Session required" means the route calls `requireSignedIn` from `lib/access.ts` and returns 401 `{ error: "Authentication required" }` without a valid session cookie (`better-auth.session_token`, or `__Secure-better-auth.session_token` when `BETTER_AUTH_URL` is https) — regardless of `AUTH_REQUIRED`, so these routes need a signed-in user even in local mode. "Active org required" means `lib/org-context.ts#activeOrgContext`: session required (401) → `session.activeOrganizationId` must be set (400 `No active organization`) → membership re-verified (403 `Not a member`). Demo sessions (`User.isDemo`) are refused on spend/key paths. Since Phase 64 every route calls one helper from `lib/access.ts` or is listed in its `PUBLIC_ROUTES` (`lib/route-auth-coverage.test.ts` enforces it): `requireUser` (any signed-in caller; the local operator in local mode), `requireSignedIn` (above), `requireAdmin` (403 `Admin only`), `requireNonDemo` (403 `Not available in the demo`), `requireLocalMode` (403 with `hostedUnsupported: true` on hosted). Where an entry below names none of these, the route file is the authority. Removed in 1.0: `/api/team*` (Phase-48 single-team layer) and `/api/kilroy-channel`.
 
 ---
 
@@ -369,7 +369,7 @@ Railway healthcheck target (Phase 51.4). Public — must answer even when auth/e
 ### `POST /api/demo`
 "Try the demo" (Phase 54.5) — mint an ephemeral sandbox (demo user + org + projects + board + posts) and sign the visitor in. Public.
 - **Request:** none
-- **Response:** `{ ok: true }` + `Set-Cookie: better-auth.session_token=<token>.demo` (httpOnly, sameSite lax, 2h).
+- **Response:** `{ ok: true }` + `Set-Cookie: <session cookie>=<token>.demo` (httpOnly, sameSite lax, 2h). The cookie name is `better-auth.session_token`, or `__Secure-better-auth.session_token` when `BETTER_AUTH_URL` is https.
 - **Notes:** rate-limited 3/h per IP (key `demo`) and 60/h global (`demo:global`); either → 429 `{ error: "Too many requests. Try again later." }`. Every mint first sweeps demo identities older than 24h (`cleanupDemo`).
 
 ### `GET /api/demo/status`
@@ -525,11 +525,11 @@ Same gate as PATCH.
 Enqueue a hosted dispatch for the runner service. Session required; demo → 403 `Demo mode: dispatching is disabled in the sandbox.`
 - **Request:** `{ slug: string, mode?: "continue"|"audit"|"investigate"|"custom" (default `continue`), prompt?: string }` (`prompt` stored as `customPrompt`, ≤5000, only when `mode: "custom"`)
 - **Response:** `{ dispatch: Dispatch }` — `runtime: "cloud"`, `status: "queued"`, `ownerUserId` = caller, `organizationId` = active org.
-- **Notes:** 404 when the project is missing or not visible to the caller (`canSeeProject`); 400 when the project has no `githubRepo`; 400 with the reason when `autonomyMode` is `manual` (`cloudPermissionFor` — nobody can approve headless; full→bypass, semi→acceptEdits).
+- **Refusals, in the order the handler checks them:** 404 when the project is missing or not visible to the caller (`canSeeProject`); 403 `Only the project's owner or an org admin can start cloud runs` (`canDispatchProject`); 400 when the project has no `githubRepo` or is a demo project; 400 with the reason when `autonomyMode` is `manual` (`cloudPermissionFor` — nobody can approve headless; full→bypass, semi→acceptEdits); 402 `Cloud runs use your own Anthropic key. Add one in Settings first.` for a non-admin with no stored key; 409 `{ error, dispatchId }` when the caller already has a queued or started cloud run on this project; 429 past 20 cloud dispatches per user per hour; 403 `{ error, reason }` when a non-admin's own GitHub account cannot push to the repo (`verifyRepoPushAccess`).
 
 ### `GET /api/dispatch/cloud/[id]`
 One cloud run in full. Session required.
-- **Response:** `{ dispatch: Dispatch (sans outcome), outcome: DispatchOutcome|null, events: [{ id, summary, createdAt }] }` — events are the project's `ActivityEvent` rows whose `details` contain `"dispatchId":"<id>"`, oldest first, max 200.
+- **Response:** `{ dispatch: Dispatch (sans outcome), outcome: DispatchOutcome|null, events: [{ id, summary, createdAt }] }` — events are the project's `ActivityEvent` rows whose `dispatchId` column is this run (rows written before that column existed are matched on `details` containing `"dispatchId":"<id>"`), oldest first, max 200.
 - **Notes:** 404 when unknown, not `runtime: "cloud"`, or the project isn't visible to the caller.
 
 ---
@@ -612,16 +612,16 @@ All routes go through `lib/access.ts` (deny by default) and the tenant scope in 
 |---|---|---|
 | `GET /api/account` | signed in | `{ user: { id, name, email, role, isDemo }, hasPassword, hasAnthropicKey }` — never key material |
 | `DELETE /api/demo` | public | ends a demo session server-side and clears the cookie; never touches a real account |
-| `POST /api/projects/connect` | signed in, not demo | `{ githubRepo, name? }` → 201 `{ project }`; non-admins must have push on the repo via their own GitHub token (403 `reason`), 409 if already connected |
+| `POST /api/projects/connect` | signed in, not demo | `{ githubRepo, name? }` → 201 `{ project }`; 400 when `githubRepo` is not `owner/repo` or a GitHub URL; non-admins must have push on the repo via their own GitHub token (403 `{ error, reason }`); 409 `{ error, reason: "app-not-installed", installUrl }` when the GitHub App is configured but not installed on the repo (admins included); 409 `{ error, slug }` if the caller already connected it |
 | `GET /api/dispatch/cloud?projectSlug=` | signed in | `{ runs: PublicDispatch[] }` newest first (25); 404 for invisible projects |
 | `POST /api/dispatch/cloud/[id]/cancel` | can dispatch the project | queued → failed now; started → `cancelRequested`; 409 when already finished |
 | `GET/PATCH/DELETE /api/orgs/members` | org member / owner-admin | list members + pending invites; change role; remove. Last owner protected (409); admins can't touch owners |
 | `DELETE /api/orgs/invite` | org owner/admin | `{ invitationId }` → revoked (404 for other orgs) |
 | `POST /api/overseer/history` | user | one turn: `{ messages: [{role, content}…], sessionDate }` in one transaction (single-message shape still accepted) |
-| `GET /api/settings/model` / `PATCH` | user / user-or-admin | per-user model (`scope: "user"`, needs BYOK unless admin) over the admin default (`scope: "default"`) |
+| `GET /api/settings/model` / `PATCH` | user / user-or-admin | `PATCH { model?, service?, scope? }`: per-user model (`scope: "user"`, needs BYOK unless admin, 400 without a signed-in user) over the admin default (`scope: "default"`). `scope` defaults to `default` for the local operator and `user` otherwise. `service` is admin-only and always writes the fleet default. 400 on an unknown model or service, or when neither field is sent |
 | `GET /api/usage/summary` | user | `scope: "mine"` (own calls) or `"fleet"` + `appKeyByUser` for admins/local |
 | `GET /api/dispatch/status` | user | queue + dispatch counts for visible projects |
-| `GET/POST /api/brains` | local mode | registered knowledge brains |
+| `GET/POST/DELETE /api/brains` | local mode | registered knowledge brains; `DELETE ?id=<n>` → `{ ok: true }` (400 `id required` without a numeric id) |
 | `GET /api/observability/quarantine` | admin | quarantined webhook spool lines |
 | `/api/auth/[...all]` | public | Better Auth's own flows |
 

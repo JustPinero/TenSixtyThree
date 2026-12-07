@@ -1,5 +1,10 @@
 # Files API — Cascade reference (research only)
 
+> **Dated design note, written before the Claude 5 models.** Kept for the
+> reasoning. Request shapes, model names and beta headers below may be out
+> of date: check the current API docs and `lib/model-config.ts` before
+> copying anything from this file.
+
 The Files API lets you upload a document once and reference it by `file_id` in many requests, instead of re-uploading content. For Cascade's growing knowledge base, this is the right shape long-term — pay for upload once, reference often.
 
 **Status: research only, not implemented.** This doc captures the design constraints so a future Cascade slice can adopt it cleanly.
@@ -68,7 +73,7 @@ Cascade would persist `id` to a new column on `KnowledgeLesson` (e.g. `anthropic
 
 ```json
 {
-  "model": "claude-sonnet-4-6",
+  "model": "<model id from lib/model-config.ts>",
   "max_tokens": 2048,
   "messages": [
     {

@@ -1,5 +1,10 @@
 # Citations — Cascade reference
 
+> **Dated design note, written before the Claude 5 models.** Kept for the
+> reasoning. Request shapes, model names and beta headers below may be out
+> of date: check the current API docs and `lib/model-config.ts` before
+> copying anything from this file.
+
 Anthropic's Citations API lets the model emit response text with structured citations attached, pointing at specific spans in source documents. For Cascade, the use case is **inline citations from the knowledge base** — when the Overseer answers using a `KnowledgeLesson`, the response should reference the lesson by ID with a clickable link to its detail page.
 
 ## When to use the API vs. roll-our-own
@@ -32,7 +37,7 @@ Cascade's lessons have natural boundaries — each `KnowledgeLesson` is one cohe
 
 ```json
 {
-  "model": "claude-sonnet-4-6",
+  "model": "<model id from lib/model-config.ts>",
   "max_tokens": 2048,
   "messages": [
     {

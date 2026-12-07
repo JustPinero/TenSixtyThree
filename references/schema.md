@@ -3,6 +3,12 @@
 > Source of truth: `prisma/schema.prisma`, shipped as the migration chain in
 > `prisma/migrations/` (baseline `0_init`, Phase 59). Change the schema with
 > `pnpm db:migrate --name <change>`, never `db push`; update this file to match.
+>
+> Table names for raw SQL: the Better Auth tables and everything added from
+> Phase 54 on are mapped to snake_case with `@@map` (`user`, `session`,
+> `account`, `verification`, `organization`, `member`, `invitation`,
+> `user_invite`, `org_post`, `org_project_share`, `milestone`, `board`,
+> `board_column`, `ticket`). The older models keep their PascalCase names.
 
 ## Project
 The central entity. Represents a software project being monitored.
@@ -41,7 +47,7 @@ The central entity. Represents a software project being monitored.
 | createdAt | DateTime | now() | — |
 | updatedAt | DateTime | auto | — |
 
-**Relations:** lessons[], auditSnapshots[], activityEvents[], humanTasks[], dispatchOutcomes[], dispatches[], featureUsages[], featureProposals[], kickoffTemplate?
+**Relations:** lessons[], auditSnapshots[], activityEvents[], humanTasks[], dispatchOutcomes[], dispatches[], featureUsages[], featureProposals[], orgPosts[], orgShares[], kickoffTemplate?
 **Indexes:** lastActivityAt, (status, lastActivityAt) — phase 31
 
 ## HumanTask
@@ -59,9 +65,11 @@ Tasks that require human action — assets, credentials, manual testing, etc.
 | createdBy | String | "claude" | claude, user, delamain |
 | createdAt | DateTime | now() | — |
 | completedAt | DateTime? | null | When marked done |
+| organizationId | String? | null | Phase 45 — org attribution (FK Organization) |
+| ownerUserId | String? | null | Phase 45 — owner attribution (FK User, relation `HumanTaskOwner`) |
 
-**Relations:** project?
-**Indexes:** (status, priority, createdAt) — phase 31
+**Relations:** project?, organization?, owner?
+**Indexes:** (status, priority, createdAt) — phase 31; organizationId; projectId, ownerUserId — phase 70
 
 ## KnowledgeLesson
 Lessons harvested from project audits and corrections.
@@ -129,7 +137,7 @@ Timeline of project events.
 | dispatchId | String? | null | 66.2 [1.0.D4] — set on cloud runner `cloud-progress` events (indexed); legacy rows carry it only in `details` |
 
 **Relations:** project?
-**Indexes:** createdAt, (projectId, createdAt) — phase 31
+**Indexes:** createdAt, (projectId, createdAt) — phase 31; dispatchId — phase 66.2
 
 ## DispatchOutcome
 Tracks what the Overseer recommended vs what actually happened.
@@ -178,13 +186,13 @@ First-class lifecycle row for a Claude Code dispatch. Written at enqueue, transi
 | runtime | String | "local" | 52.1 — `local` (tmux, operator machine) or `cloud` (runner service) |
 | runnerId | String? | null | 52.1 — which runner holds the claim; `startedAt` doubles as the lease (5-min heartbeat, 60-min stale requeue) |
 | costUsd | Float? | null | 52.1 — from the SDK result message (budget stops salvaged) |
-| resultBranch | String? | null | 52.4 — `cloud/<dispatch-id>` the runner pushed (null = nothing pushed) |
+| resultBranch | String? | null | 52.4 — `cloud/<dispatch-id>-<attempt>` the runner pushed, with a `-partial` suffix for an unfinished run (null = nothing pushed) |
 | resultPrUrl | String? | null | 52.5 — PR opened for resultBranch |
 | attempts | Int | 0 | 67.2 — claims so far; the claim increments it; dead-lettered (failed, "Gave up after 3 attempts") at 3 |
 | cancelRequested | Boolean | false | 67.2 — set by POST /api/dispatch/cloud/[id]/cancel; the runner polls it and stops the run |
 
 **Relations:** project, outcome? (1:1 → DispatchOutcome.dispatchId), organization?, owner?
-**Indexes:** (projectId, status), expectedBy, status
+**Indexes:** (projectId, status), expectedBy, status, organizationId, ownerUserId
 
 ## ChatSession
 Phase 12A.1. First-class container for conversation state. The
@@ -203,7 +211,7 @@ that the Overseer reads and writes via tools (replaces the prior
 | userId | String? | null | 66.1 — FK User (cascade). Session key = (userId, UTC day); null = local operator |
 
 **Relations:** messages (1:N → ChatMessage)
-**Indexes:** startedAt, closedAt
+**Indexes:** startedAt, (userId, startedAt), closedAt
 
 ## ChatMessage
 Overseer conversation history, grouped by date and (going forward) by ChatSession.
@@ -220,7 +228,7 @@ Overseer conversation history, grouped by date and (going forward) by ChatSessio
 | createdAt | DateTime | now() | — |
 
 **Relations:** session (N:1 → ChatSession, optional during transition)
-**Indexes:** sessionId, sessionDate, (sessionDate, createdAt) — phase 31
+**Indexes:** sessionId, sessionDate, (sessionDate, createdAt) — phase 31; (userId, sessionDate, createdAt) — phase 66.1
 
 ## Reminder
 Conditional alerts triggered by project state changes.
@@ -233,7 +241,7 @@ Conditional alerts triggered by project state changes.
 | conditionValue | String | — | e.g., "project-slug:healthy" |
 | projectSlug | String? | null | Related project |
 | status | String | "pending" | pending, triggered, dismissed |
-| createdBy | String | "overseer" | overseer or user |
+| createdBy | String | "delamain" | delamain or user |
 | createdAt | DateTime | now() | — |
 | triggeredAt | DateTime? | null | — |
 | ownerUserId | String? | null | 66.2 — FK User (cascade). null = operator reminder; a reminder may only watch projects its owner can see |
@@ -341,6 +349,8 @@ on `id = 1`.
 |-------|------|---------|-------|
 | id | Int | 1 | Single-row enforced |
 | lastSeenClaudeCodeVersion | String? | null | Tracked by `lib/version-watcher.ts` |
+| aiService | String? | null | Phase 47.1 — AI service override; null = env / default resolution (`lib/model-config.ts`) |
+| chatModel | String? | null | Phase 47.1 — chat model override; null = env / default resolution (`lib/model-config.ts`) |
 | updatedAt | DateTime | updatedAt | — |
 
 

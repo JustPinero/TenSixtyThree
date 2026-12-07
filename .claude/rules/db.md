@@ -2,17 +2,19 @@
 paths:
   - "prisma/**"
   - "lib/db.ts"
-  - "lib/**/*rig*"
   - "tests/harness/**"
   - "**/*.test.ts"
   - "scripts/**"
 ---
 # Prisma + Postgres Rules (Phase 51 — hosted foundation)
 
+- Read `references/schema.md` before changing the schema, writing a
+  migration, or querying a model you have not read this session. It is not
+  loaded automatically.
 - The database is **Postgres** everywhere: local dev + tests run against the
   `tensixtythree-pg` Docker container (`postgres:16`, `127.0.0.1:51063`,
-  `docker-compose.dev.yml`). The old SQLite `./dev.db` is retired (kept on disk
-  as a legacy backup; `scripts/migrate-dev-db.ts` was its one-way exit).
+  `docker-compose.dev.yml`). SQLite is gone: a `./dev.db` on an old checkout
+  is a leftover backup, and nothing reads it.
 - **Schema changes are migrations (Phase 59).** Edit `prisma/schema.prisma`,
   then `pnpm db:migrate --name <change>` (= `prisma migrate dev`) to write
   `prisma/migrations/<ts>_<change>/migration.sql`, then `prisma generate`.

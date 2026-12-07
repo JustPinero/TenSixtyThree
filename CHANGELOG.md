@@ -13,6 +13,7 @@ follow [SemVer](https://semver.org/). Phase numbers in parentheses map to
 - **Living demo (76)**: the demo assistant answers per question about the sample fleet (still no model spend); the sandbox seeds a blocked third project, activity, tasks, audit grades and a finished cloud run. Demo repo names can never resolve on GitHub, and the runner refuses demo projects.
 - **First impressions (77)**: loading placeholders on Boards, Roadmap and Tasks; a product preview on the landing page; Settings section links and a portrait picker; the dashboard grid fills the row.
 - **Demo leftovers (78)**: demo visitors no longer see the synthetic member emails on the Team page or the cloud dispatch controls; the panel explains runs are off and still shows the finished example run.
+- **Claude config refresh (79)**: no change in app behaviour. CLAUDE.md stops importing three reference docs into every session (57 KB) and names each with a read-this-when trigger instead; the security guidance is rewritten for the hosted app (it still described local SQLite); an unpinned `npx prettier` hook is removed; `references/` is corrected against the code, and the env var reference is now pinned to `lib/env-manifest.ts` by a test; `lib/claude-config.test.ts` guards the config.
 
 ## [1.0.1] — 2026-09-22 — Cloudflare edge
 

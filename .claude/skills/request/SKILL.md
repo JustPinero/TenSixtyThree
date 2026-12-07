@@ -12,9 +12,13 @@ this skill: the failure mode it prevents is implementing first and
 back-filling tests, which has happened here before.
 
 ## 1. Prime
-- Read the request file under `requests/` (`$1` names the phase, if given).
-- Read `.claude/handoff.md` — the single current-state doc. It is gitignored
-  and local-only, so it is the only place some context exists.
+- Read the request file under `requests/`. The phase or request asked for:
+  $ARGUMENTS (if that is empty, take the next request named in the handoff).
+- Read `.claude/handoff.md` in full — the single current-state doc. It is
+  gitignored and local-only, so it is the only place some context exists,
+  and the session hook shows only its start and end when it is long.
+- Read the reference doc the work touches (CLAUDE.md lists when each one
+  applies). They are not loaded automatically.
 - Read `audits/debt.md` for anything the request touches.
 - Check `knowledge/` before solving something novel; this fleet has solved a
   lot already.
@@ -48,10 +52,13 @@ Two standing hazards:
   collide on the shared template database and the 1063 advisory lock, and
   the resulting failures look exactly like real regressions. This has
   wasted hours.
-- **A local green run is weak evidence on a memory-tight machine.** If the
-  suite fails in files backed by the SQLite compat alias, check free memory
-  and `[vitest-pool]: Failed to start forks worker` before believing it is
-  your change. CI on a dedicated runner is the trustworthy signal.
+- **A local red run is weak evidence on a memory-tight machine.** If the
+  suite fails with `[vitest-pool]: Failed to start forks worker` or hook
+  timeouts, check free memory before believing it is your change. CI on a
+  dedicated runner is the trustworthy signal.
+- **The gate needs Node 22.** `lib/runtime-pin.test.ts` fails on any other
+  major. Run `node -v` before the gate; another Node earlier on `PATH`
+  shadows the version manager's.
 
 ## Done
 All acceptance criteria met with passing tests, `scripts/validate.sh`

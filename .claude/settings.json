@@ -1,4 +1,5 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
       "Read",
@@ -17,7 +18,6 @@
       "Bash(rm *)",
       "Bash(chmod *)",
       "Bash(scripts/validate.sh)",
-      "Bash(prettier *)",
       "Bash(eslint *)",
       "Bash(gh *)",
       "Bash(op *)"
@@ -25,16 +25,6 @@
   },
   "hooks": {
     "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "f=$(jq -r \".tool_input.file_path // empty\"); if echo \"$f\" | grep -qE '\\.(tsx?|jsx?)$'; then npx prettier --write \"$f\" 2>/dev/null; fi",
-            "description": "Auto-format TypeScript/JavaScript files after edit"
-          }
-        ]
-      },
       {
         "matcher": "Edit|Write",
         "hooks": [

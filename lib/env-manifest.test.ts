@@ -112,5 +112,37 @@ describe("AC1 — validateHostedEnv", () => {
   it("58.2 — operator-only tooling vars are scoped ops-only", () => {
     expect(ENV_MANIFEST.find((v) => v.name === "CLOUDFLARE_API_TOKEN")?.scope).toBe("ops-only");
   });
+
+  // 79 — the reference doc drifted from the manifest (four variables and
+  // every runner scope were missing). CLAUDE.md sends sessions to the doc,
+  // so it is pinned to the manifest in both directions.
+  describe("79 — references/env-vars.md matches the manifest", () => {
+    const doc = fs.readFileSync(
+      path.resolve(__dirname, "..", "references", "env-vars.md"),
+      "utf8",
+    );
+    const rows = [...doc.matchAll(/^\| `([A-Z][A-Z0-9_]*)` \| ([^|]+) \|/gm)].map((m) => ({
+      name: m[1],
+      second: m[2].trim(),
+    }));
+    const byName = new Map(ENV_MANIFEST.map((v) => [v.name, v]));
+
+    it("has a table row for every manifest variable", () => {
+      const documented = new Set(rows.map((r) => r.name));
+      const missing = ENV_MANIFEST.map((v) => v.name).filter((n) => !documented.has(n));
+      expect(missing).toEqual([]);
+    });
+
+    it("documents no variable the manifest does not declare", () => {
+      expect(rows.map((r) => r.name).filter((n) => !byName.has(n))).toEqual([]);
+    });
+
+    it("gives each variable the manifest's scope", () => {
+      const wrong = rows
+        .filter((r) => byName.has(r.name) && byName.get(r.name)?.scope !== r.second)
+        .map((r) => `${r.name}: doc says "${r.second}", manifest says "${byName.get(r.name)?.scope}"`);
+      expect(wrong).toEqual([]);
+    });
+  });
 });
 

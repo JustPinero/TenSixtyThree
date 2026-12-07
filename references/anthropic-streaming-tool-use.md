@@ -1,5 +1,10 @@
 # Streaming with Tool Use — Cascade reference
 
+> **Dated design note, written before the Claude 5 models.** Kept for the
+> reasoning. Request shapes, model names and beta headers below may be out
+> of date: check the current API docs and `lib/model-config.ts` before
+> copying anything from this file.
+
 The Overseer chat path currently buffers the full Anthropic response, then replays it as SSE for the dashboard (`app/api/overseer/chat/route.ts:362`, `sseFromText` helper). This works but loses the latency benefit of streaming. Real streaming during tool-use loops is more involved than streaming a plain text response — this doc captures the event grammar and the accumulator pattern.
 
 ## SSE event grammar

@@ -19,8 +19,10 @@ Stack-specific warnings for Next.js + Prisma/Postgres + Railway + Anthropic API.
 - **Schema changes ride the WEB service's preDeploy** — deploy `tensixtythree-app` before `tensixtythree-runner` after any schema change, or the runner ticks `ColumnNotFound` until restarted.
 - **Runner deploys requeue, they don't fail (Phase 67).** The runner handles SIGTERM: it stops claiming, aborts the agent, requeues the row as "interrupted" (dead-letter after 3 attempts) and exits within 25s — keep Railway's drain/grace window at 30s or more. The web service's boot reconcile only touches `runtime: "local"` rows. Wall-clock limit per run: `RUNNER_MAX_WALL_MINUTES` (default 45). Result branches are `cloud/<id>-<attempt>` (`-partial` for unfinished runs).
 - **GitHub access is a GitHub App (Phase 74).** `GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` / `GITHUB_APP_SLUG` go on BOTH services (web checks the installation at connect; runner mints per-repo one-hour tokens). Once set there is no fallback to `GITHUB_TOKEN`: a repo without the app installed fails with an install link — install the app on the operator's own repos BEFORE setting the vars, then remove `GITHUB_TOKEN` from the runner. Created with `pnpm exec tsx scripts/create-github-app.ts` (manifest flow; keys go straight to 1Password).
+- **`railway.json` is on a deprecation clock.** The Railway CLI (seen 2026-12-03) warns that Config as Code files (`railway.json` / `railway.toml`) are replaced by `.railway/railway.ts` and that existing files "keep working until 2026-12-01". The preDeploy migration step and the healthcheck both live in `railway.json`. Until the config is moved, check each web deploy's log to confirm `prisma migrate deploy` actually ran.
 - **New Railway services IGNORE `railway.json`** (Railpack default): `prisma generate` runs on `postinstall`, and the plain `start` script branches on `RUNNER_MODE` — that is how the runner service boots. Runtime image also lacks git (`RAILPACK_DEPLOY_APT_PACKAGES=git`).
 - **JSON is `String`** columns parsed manually (legacy convention) — migrate to native `Json` deliberately.
+- **`DATABASE_URL` in `.env.local` wins over everything for the Prisma CLI.** `prisma.config.ts` loads `.env.local`, then `.env`, and uses the dev-container URL only when neither sets `DATABASE_URL`. A leftover value there (an old SQLite `file:` URL, or any other server's URL) silently redirects `pnpm db:migrate`, `pnpm db:seed` and `pnpm db:studio`; `migrate dev` can offer to reset whatever it reaches. Seen 2026-12-07: a stale `file:` URL made `pnpm db:seed` fail with P1010 "User was denied access". When in doubt pass the dev URL on the command line.
 - **Local dev URL is `127.0.0.1:51063`, not `localhost`** — `localhost` can resolve to `::1` and trip an "invalid response to SSL negotiation" flake against the container.
 - **Hosted Postgres is private-network-only** (correct); there is no TCP proxy. Headless ops go through `/api/admin/ops` (OPS_SECRET), not `railway ssh` (piped stdin is unreliable).
 
@@ -29,8 +31,8 @@ Stack-specific warnings for Next.js + Prisma/Postgres + Railway + Anthropic API.
 - Local mode (no `AUTH_REQUIRED`): middleware refuses ANY request with a non-loopback Host (DNS rebinding — reads too) and POST/PUT/PATCH/DELETE with a foreign Origin (`lib/local-origin.ts`). Origin-less requests (curl, the Stop hook) still pass. If you reach the local dashboard through a LAN hostname, writes will 403 by design.
 
 ## Shell Execution (gh, op CLIs)
-- **child_process**: Use `execAsync` (promisified exec) for CLI calls. Always handle stderr.
-- **Input sanitization**: NEVER pass user input directly to shell commands. Use argument arrays or escape properly.
+- **child_process**: new code uses `execFile` or `spawn` with an argument array (see `lib/runner/git-ops.ts`). Many older call sites pass a command string to `exec` / `execSync`. Always handle stderr.
+- **Input sanitization**: NEVER pass user input directly to shell commands. Use argument arrays, or quote every interpolated value where a command string remains.
 - **Async handling**: CLI calls can be slow. Use proper timeout handling and don't block the event loop.
 - **Auth assumption**: Both `gh` and `op` CLIs are assumed pre-authenticated on the developer's machine.
 
@@ -38,7 +40,7 @@ Stack-specific warnings for Next.js + Prisma/Postgres + Railway + Anthropic API.
 - **Server-side only**: NEVER expose ANTHROPIC_API_KEY to client code. All API calls go through API routes.
 - **Streaming**: Use the streaming API for the wizard chat to avoid timeout issues on long responses.
 - **Rate limits**: Handle 429 errors gracefully with exponential backoff.
-- **Model selection**: Default to claude-sonnet-4-6 for the wizard chat (good balance of speed and quality).
+- **Model selection**: never write a model ID at a call site or in a doc. Routes resolve the model through `lib/model-config.ts` (`DEFAULT_CHAT_MODEL`, `UTILITY_MODEL`, plus the per-user and database overrides).
 - **Context management**: The wizard chat should include relevant knowledge base entries in the system prompt, not in every user message.
 
 ## All Stacks

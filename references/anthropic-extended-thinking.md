@@ -1,5 +1,10 @@
 # Extended Thinking — Cascade reference
 
+> **Dated design note, written before the Claude 5 models.** Kept for the
+> reasoning. Request shapes, model names and beta headers below may be out
+> of date: check the current API docs and `lib/model-config.ts` before
+> copying anything from this file.
+
 Cascade's Overseer reasons about dispatch decisions in a single forward pass with no intermediate scratchpad. For most turns this is correct — the work is mechanical. For dispatch *decisions* specifically (multi-factor reasoning over project state, recent outcomes, knowledge base, blocker patterns), giving the model thinking time materially improves quality.
 
 ## Critical: model selection
@@ -21,7 +26,7 @@ If you want a hard guarantee that the model thinks (manual budget), the option i
 
 ```json
 {
-  "model": "claude-sonnet-4-5",
+  "model": "<model id from lib/model-config.ts>",
   "max_tokens": 16000,
   "thinking": {
     "type": "enabled",
